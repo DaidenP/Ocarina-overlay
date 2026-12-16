@@ -55,7 +55,7 @@ const firebaseConfig={apiKey:"AIzaSyADrIpYovLTcTL-srUvxbR3KLbYXCfCEyI",authDomai
 </head><body>
 <div id="app"></div>
 <script>
-const C=[[10,'Take 1 heart of damage','i',0,1],[15,'Cooldown Curse – items locked 20s after use','t',300,1],[20,'No Z-targeting','t',300,1],[30,'No rolling or sprinting','t',300,1],[35,'Side quest (short) – chat’s choice','p',0,1],[440,'Lose 1 heart for rest of game','p',0,0],[50,'Overhead cam for 5 min','t',300,1],[60,'Drop all bombs and arrows','i',0,0],[70,'Side quest (long) – chat’s choice','p',0,1],[75,'Chat picks an item I can’t use','t',300,1],[490,'No shield (rest of game)','p',0,0],[100,'Backwalk only','t',300,1],[110,'No sword for this dungeon','p',0,0],[120,'Blindfold','t',180,1],[135,'Chat picks a location – go now, no warps','p',0,0],[150,'No horse','p',0,0],[550,'No sprint (rest of game)','p',0,0],[175,'Glass cannon – beat next boss, no hits','p',0,0],[200,'Boss fight – chat picks (Hall of Fallen Foes)','p',0,0],[250,'Sticks only for this dungeon','p',0,0],[900,'No sword for the rest of the game','p',0,0],[750,'3-heart challenge','p',0,0],[1500,'1-heart challenge','p',0,0],[2500,'FINAL CURSE: GAME RESET','p',0,0],[1000,'1 heart for a temple','p',0,0],[1500,'Restart a temple','p',0,0],[45,'No slingshot (rest of young Link)','p',0,0],[90,'No Deku shield (rest of young Link)','p',0,0],[150,'No rolling (rest of young Link)','p',0,0],[500,'No Kokiri sword (rest of young Link)','p',0,0]].map((c,i)=>({id:i,cost:i===23?c[0]:(x=>x<500?Math.round(x/5)*5:Math.round(x/25)*25)(c[0]*1.25),raw:c[0],name:c[1],kind:c[2],dur:c[3],rep:!!c[4]}));
+const C=[[10,'Take 1 heart of damage','i',0,1],[15,'Cooldown Curse – items locked 20s after use','t',300,1],[20,'No Z-targeting','t',300,1],[30,'No rolling or sprinting','t',300,1],[35,'Side quest (short) – chat’s choice','p',0,1],[440,'Lose 1 heart for rest of game','p',0,0],[50,'Overhead cam for 5 min','t',300,1],[60,'Drop all bombs and arrows','i',0,0],[70,'Side quest (long) – chat’s choice','p',0,1],[75,'Chat picks an item I can’t use','t',300,1],[760,'No shield (rest of game)','p',0,0],[100,'Backwalk only','t',300,1],[110,'No sword for this dungeon','p',0,0],[120,'Blindfold','t',180,1],[135,'Chat picks a location – go now, no warps','p',0,0],[150,'No horse','p',0,0],[680,'No sprint (rest of game)','p',0,0],[175,'Glass cannon – beat next boss, no hits','p',0,0],[200,'Boss fight – chat picks (Hall of Fallen Foes)','p',0,0],[250,'Sticks only for this dungeon','p',0,0],[900,'No sword for the rest of the game','p',0,0],[750,'3-heart challenge','p',0,0],[1500,'1-heart challenge','p',0,0],[2500,'FINAL CURSE: GAME RESET','p',0,0],[1000,'1 heart for a dungeon','p',0,0],[1500,'Restart a dungeon','p',0,0],[80,'No slingshot or bow until end of next dungeon','p',0,0],[200,'No shield until end of next dungeon','p',0,0],[150,'No rolling or sprinting until end of next dungeon','p',0,0]].map((c,i)=>({id:i,cost:i===23?c[0]:(x=>x<500?Math.round(x/5)*5:Math.round(x/25)*25)(c[0]*1.25),raw:c[0],name:c[1],kind:c[2],dur:c[3],rep:!!c[4]}));
 // gift coin cap: 5k, then +2.5k per game reset up to reset 4 (15k), then +5k per reset
 const maxFor=r=>r<=4?5000+2500*r:15000+5000*(r-4);
 const DEF={coins:0,max:5000,pool:0,cur:0,nxt:6,fired:[],active:[],fol:0,folMax:1000,resets:0,likes:0,likesMax:10000,perm:[],pausedAt:null,order:null,pop:null,v:0};
@@ -63,13 +63,14 @@ let S=JSON.parse(JSON.stringify(DEF)),hist=[],ref=null,bc=null,isOv=false,canWri
 const $=s=>document.querySelector(s),mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const NICE=x=>x<500?Math.round(x/5)*5:Math.round(x/25)*25;
 function migrateOrder(o){const nb=C.map((c,i)=>i).filter(i=>i!==23).sort((a,b)=>C[a].raw-C[b].raw||a-b),ids=o.filter(id=>ANY.includes(id));let k=0;return nb.map(id=>ANY.includes(id)?ids[k++]:id)}
-function applyCosts(s){let o;const m=Math.pow(1.25,(s&&s.resets)||0),ids=C.map((c,i)=>i).filter(i=>i!==23),K=ids.map(i=>NICE(C[i].raw*1.25*m)).sort((a,b)=>a-b);o=s&&s.order;if(o&&o.length){const n2=migrateOrder(o);if(n2.join()!==o.join()){o=n2;s.order=o}}
+function applyCosts(s){if(s){const ok=i=>i!=null&&!!C[i];['fired','perm'].forEach(k=>{if(Array.isArray(s[k]))s[k]=s[k].filter(ok)});['queue','aside'].forEach(k=>{if(Array.isArray(s[k]))s[k]=s[k].filter(q=>ok(q.i))});if(Array.isArray(s.active))s.active=s.active.filter(a=>a.i==null||ok(a.i));if(!ok(s.cur))s.cur=0;if(!ok(s.nxt))s.nxt=1}let o;const m=Math.pow(1.25,(s&&s.resets)||0),ids=C.map((c,i)=>i).filter(i=>i!==23),K=ids.map(i=>NICE(C[i].raw*1.25*m)).sort((a,b)=>a-b);o=s&&s.order;if(o&&o.length){const n2=(s.ordV===ORDV&&fullOrd(o))?o:migrateOrder(o);if(n2.join()!==o.join()){o=n2;s.order=o}s.ordV=ORDV}
  if(o&&o.length===K.length)o.forEach((id,p)=>{C[id].cost=K[p]});else ids.forEach(i=>{C[i].cost=NICE(C[i].raw*1.25*m)});C[23].cost=Math.max((s&&s.max)||5000,K[K.length-1]+25)}
 // only these early-game goals get shuffled on a game reset; everything else keeps its place in the cost order
 const ANY=[0,2,3,4,11];
-function shuffleOrder(){const base=C.map((c,i)=>i).filter(i=>i!==23).sort((a,b)=>C[a].raw-C[b].raw||a-b),slots=[];base.forEach((id,p)=>{if(ANY.includes(id))slots.push(p)});const ids=slots.map(p=>base[p]);for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}slots.forEach((p,k)=>{base[p]=ids[k]});return base}
+// each game reset: goals keep their rough place in the cost ladder but can drift up or down ~2 spots, so every run plays a little differently
+function shuffleOrder(){const base=C.map((c,i)=>i).filter(i=>i!==23).sort((a,b)=>C[a].raw-C[b].raw||a-b);return base.map((id,p)=>[id,p+Math.random()*3]).sort((a,b)=>a[1]-b[1]).map(x=>x[0])}
 // goals are picked at random each time one is met (1500-5000 coin stage: 25% medium / 75% small; otherwise cheaper goals weighted heavier: x4 under 300, x2 under 1000, x1 above): under 300 until 1500 gift coins, under 1000 until 5000, then everything (both coin thresholds grow by 250 per game reset)
-function nextIdx(i,fired){const co=(typeof S!=='undefined'&&S&&S.coins)||0,rs=(typeof S!=='undefined'&&S&&S.resets)||0,tiers=co<1500+250*rs?[300,1000,Infinity]:co<5000+250*rs?[1000,Infinity]:[Infinity],ok=j=>j!==23&&(C[j].rep||!fired.includes(j));for(const lim of tiers){const pool=C.map((c,x)=>x).filter(j=>ok(j)&&C[j].cost<lim),alt=pool.filter(j=>j!==i),use=alt.length?alt:pool;if(use.length){if(tiers[0]===1000){const sm=use.filter(j=>C[j].cost<300),md=use.filter(j=>C[j].cost>=300);if(sm.length&&md.length){const gp=Math.random()<.25?md:sm;return gp[Math.floor(Math.random()*gp.length)]}}const w=j=>C[j].cost<300?4:C[j].cost<1000?2:1;let r=Math.random()*use.reduce((a,j)=>a+w(j),0);for(const j of use){r-=w(j);if(r<0)return j}return use[use.length-1]}}return i}
+function nextIdx(i,fired){const co=(typeof S!=='undefined'&&S&&S.coins)||0,rs=(typeof S!=='undefined'&&S&&S.resets)||0,tiers=co<1500+250*rs?[300,1000,Infinity]:co<5000+250*rs?[1000,Infinity]:[Infinity],ok=j=>j!==23&&(C[j].rep||!fired.includes(j))&&!(LATE.includes(j)&&co<.6*((typeof S!=='undefined'&&S&&S.max)||5000));for(const lim of tiers){const pool=C.map((c,x)=>x).filter(j=>ok(j)&&C[j].cost<lim),alt=pool.filter(j=>j!==i),use=alt.length?alt:pool;if(use.length){if(tiers[0]===1000){const sm=use.filter(j=>C[j].cost<300),md=use.filter(j=>C[j].cost>=300);if(sm.length&&md.length){const gp=Math.random()<.25?md:sm;return gp[Math.floor(Math.random()*gp.length)]}}const w=j=>C[j].cost<300?4:C[j].cost<1000?2:1;let r=Math.random()*use.reduce((a,j)=>a+w(j),0);for(const j of use){r-=w(j);if(r<0)return j}return use[use.length-1]}}return i}
 function trigger(i){const c=C[i];if(!c.rep&&!S.fired.includes(i))S.fired.push(i);
  if(PR.test(c.name)){S.perm=S.perm||[];if(!S.perm.includes(i))S.perm.push(i)}
  if(c.kind!=='i')S.active.push({k:Date.now()+'-'+i,n:c.name,end:c.kind==='t'?Date.now()+c.dur*1000:0});
@@ -84,6 +85,8 @@ function stoneURL(){let r=7;const rn=()=>(r=r*16807%2147483647)/2147483647,pal=[
  return `url("data:image/svg+xml,${encodeURIComponent(s)}")`}
 const torch=d=>`<svg viewBox="0 0 90 160" style="overflow:visible"><defs><radialGradient id="tg"><stop offset="0" stop-color="#ffa030" stop-opacity=".55"/><stop offset="1" stop-color="#ffa030" stop-opacity="0"/></radialGradient><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd24a"/><stop offset="1" stop-color="#ff5a14"/></linearGradient></defs><circle cx="45" cy="70" r="60" fill="url(#tg)"/><g class="fl" style="${d}"><path fill="url(#fg)" stroke="#ff7a1a" stroke-width="2" d="M45 2C54 24 72 36 67 60C65 76 57 86 45 88C33 86 25 76 23 60C21 44 33 36 37 20C39 30 43 26 45 2Z"/><path fill="#fff1a8" d="M45 34C51 46 58 54 55 68C53 78 49 82 45 82C41 82 37 78 35 68C33 56 41 48 45 34Z"/></g><path d="M14 88H76L68 128Q45 138 22 128Z" fill="#2a170c" stroke="#9a5a26" stroke-width="3"/><path d="M30 92L32 130M45 92V134M60 92L58 130" stroke="#ff8a24" stroke-width="2.5" opacity=".8"/><path d="M14 88H76" stroke="#d99048" stroke-width="4"/><path d="M36 134H54L50 160H40Z" fill="#3a2412" stroke="#140803" stroke-width="2"/></svg>`;
 const PR=/rest of (the )?game/i;
+// dungeon curses last until you clear them after the next dungeon; LATE = permanent curses that only show up in the last 40% before the reset
+const TP=/until (the )?end of (the )?next (temple|dungeon)/i,LATE=[10,16,20],ORDV=3,fullOrd=o=>{const a=C.map((c,i)=>i).filter(i=>i!==23);return o.length===a.length&&a.every(i=>o.includes(i))};
 const kf=n=>(Math.round(n/100)/10)+'k';
 const fx=t=>String(t).replace(/–/g,'-');
 function folSVG(s){const f=Math.min(1,s.fol/s.folMax),A='M185 790H1487L1512 821L1487 852H185L160 821Z',T='M262 789H360L372 748Q376 736 392 736H1290Q1306 736 1310 748L1322 789H1415';
@@ -93,7 +96,7 @@ function folSVG(s){const f=Math.min(1,s.fol/s.folMax),A='M185 790H1487L1512 821L
  <text x="837" y="783" text-anchor="middle" font-weight="400" font-size="46" fill="#fff" style="text-shadow:none">lets get to ${s.folMax} followers!<tspan dx="26">${s.fol}/${s.folMax}</tspan></text>
  <text x="836" y="837" text-anchor="middle" font-weight="400" font-size="46" fill="#fff" stroke="#000" stroke-width="7" paint-order="stroke" style="text-shadow:none">${Math.floor(f*100)}%</text></svg>`}
 function overlayHTML(s,now){applyCosts(s);
- const cur=C[s.cur],nx=C[s.nxt],need=Math.max(0,cur.cost-s.pool),tn=s.pausedAt||now,act=s.active.filter(a=>(!a.end||a.end>tn)&&!PR.test(a.n)),perm=(s.perm||[]).filter(i=>C[i]&&PR.test(C[i].name)).map(i=>fx(C[i].name).replace(/\s*\(rest of (the )?game\)|\s+for (the )?rest of (the )?game/i,''));
+ const cur=C[s.cur],nx=C[s.nxt],need=Math.max(0,cur.cost-s.pool),tn=s.pausedAt||now,act=s.active.filter(a=>(!a.end||a.end>tn)&&!PR.test(a.n)&&!TP.test(a.n)),tmp=s.active.filter(a=>TP.test(a.n)).map(a=>fx(a.n.replace(/\s*until (the )?end of (the )?next (temple|dungeon)/i,''))+' (dungeon)'),perm=(s.perm||[]).filter(i=>C[i]&&PR.test(C[i].name)).map(i=>fx(C[i].name).replace(/\s*\(rest of (the )?game\)|\s+for (the )?rest of (the )?game/i,''));
  let as=act.length?act.slice(-2).map(a=>fx(a.n)+(a.end?' ('+mmss(Math.ceil((a.end-tn)/1000))+')':'')).join(' / '):'none';
  if(s.pausedAt&&act.some(x=>x.end))as+=' [paused]';
  const pop=s.pop&&now-s.pop.t<5000?`<div class="pop" data-t="${s.pop.t}">CURSED!<br>${fx(s.pop.n)}</div>`:'';
@@ -103,7 +106,7 @@ function overlayHTML(s,now){applyCosts(s);
  ${T('c nw',16,6.1,68,3.6,2.4,1.5,'Send gifts to make my game harder – full gift goals on pinned post')}${T('c nw',16,9.8,68,5.4,5.4,3.4,'Final Curse: Game Reset'+(s.resets>0?' #'+s.resets:''))}${T('c nw',16,15.4,68,3.6,3.4,2.6,s.coins+'/'+s.max+' gift coins')}
  <div class="bar" style="top:19.8cqw"><i style="width:${p(s.coins/s.max)}%;background:linear-gradient(#e0452a,#a52412)"></i></div>
  <div class="cam" style="top:24.5cqw"></div>
- ${perm.length?T('c red nw',6,70.3,88,3.2,3,1.8,'Permanent curses: '+perm.join(' / ')):''}
+ ${perm.length||tmp.length?T('c red nw',6,70.3,88,3.2,3,1.8,(tmp.length?'Lasting curses: ':'Permanent curses: ')+perm.concat(tmp).join(' / ')):''}
  ${T('c',6,73.5,88,5.6,3.6,2.6,'Current goal: '+fx(cur.name)+' ('+need+' more coins)')}
  <div class="bar g" style="top:79.3cqw"><i style="width:${p(s.pool/cur.cost)}%;background:linear-gradient(#4fd464,#269a39)"></i></div>
  ${T('c nw',6,82.3,88,3.4,3.4,2.5,'Next: '+fx(nx.name)+' ('+nx.cost+' coins)')}
@@ -156,5 +159,28 @@ async function init(){document.documentElement.style.setProperty('--stone',stone
  addEventListener('storage',e=>{if(e.key==='ocov'&&e.newValue)adopt(JSON.parse(e.newValue))});
  render();setInterval(()=>{S.active=S.active.filter(a=>!a.end||a.end>(S.pausedAt||Date.now())-60000);isOv?paintOv():render()},1000);
  try{firebase.initializeApp(firebaseConfig);ref=firebase.database().ref('state');dbOk=true;ref.on('value',s=>{const d=s.val();if(d){d.active=d.active||[];d.fired=d.fired||[];adopt(d)}})}catch(e){}}
+// ---- confetti pop when a goal completes (bigger burst from the top bar for a Game Reset) ----
+const CF={last:undefined,cv:null,parts:[],raf:0};
+function cfCanvas(){if(CF.cv&&document.body.contains(CF.cv))return CF.cv;const c=document.createElement('canvas');c.style.cssText='position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:9999';document.body.appendChild(c);CF.cv=c;return c}
+function cfBurst(el,big){if(!el)return;const r=el.getBoundingClientRect(),ov=el.closest('#ov'),u=(ov?ov.clientWidth:r.width)/100,c=cfCanvas(),dpr=devicePixelRatio||1;
+ c.width=innerWidth*dpr;c.height=innerHeight*dpr;
+ const cols=['#ffd54a','#4fd464','#ff3a4f','#f1e2a5','#5ec8ff','#ff6aa8','#ffffff'],n=big?320:160;
+ for(let k=0;k<n;k++){const x=r.left+Math.random()*r.width,a=-Math.PI/2+(Math.random()-.5)*1.9,sp=(big?1.7:1.3)*u*(.55+Math.random()*.9);
+  CF.parts.push({x,y:r.top+r.height/2,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-u*.35,g:u*.045,w:u*(.7+Math.random()*.9),h:u*(.35+Math.random()*.5),rot:Math.random()*6.3,vr:(Math.random()-.5)*.35,col:cols[k%cols.length],life:0,max:110+Math.random()*60,round:Math.random()<.25})}
+ // quick flash ring on the bar
+ CF.parts.push({ring:1,x:r.left+r.width/2,y:r.top+r.height/2,rw:r.width/2,rh:r.height,life:0,max:28});
+ if(!CF.raf)CF.raf=requestAnimationFrame(cfStep)}
+function cfStep(){const c=CF.cv,x=c.getContext('2d'),dpr=devicePixelRatio||1;x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,c.width,c.height);
+ CF.parts=CF.parts.filter(p=>p.life<p.max);
+ for(const p of CF.parts){p.life++;const fade=Math.min(1,(p.max-p.life)/30);
+  if(p.ring){const t=p.life/p.max;x.globalAlpha=(1-t)*.9;x.strokeStyle='#ffd54a';x.lineWidth=4*(1-t)+1;x.beginPath();x.ellipse(p.x,p.y,p.rw*(1+t*.25),p.rh*(1+t*4),0,0,Math.PI*2);x.stroke();continue}
+  p.vy+=p.g;p.vx*=.985;p.vy*=.985;p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;
+  x.globalAlpha=fade;x.fillStyle=p.col;x.save();x.translate(p.x,p.y);x.rotate(p.rot);x.scale(1,Math.cos(p.life*.15+p.rot));
+  if(p.round){x.beginPath();x.arc(0,0,p.h*.8,0,Math.PI*2);x.fill()}else x.fillRect(-p.w/2,-p.h/2,p.w,p.h);x.restore()}
+ x.globalAlpha=1;if(CF.parts.length)CF.raf=requestAnimationFrame(cfStep);else{CF.raf=0;x.clearRect(0,0,c.width,c.height)}}
+function cfCheck(){const p=S&&S.pop,t=p&&p.t;if(CF.last===undefined){CF.last=t;return}if(!t||t===CF.last)return;CF.last=t;
+ if(Date.now()-t>6000)return;const big=/GAME RESET/i.test(p.n||'');
+ document.querySelectorAll('#ov').forEach(o=>cfBurst(o.querySelector(big?'.bar:not(.g):not(.lk)':'.bar.g'),big))}
+{const _po=paintOv;paintOv=function(){_po.apply(this,arguments);try{cfCheck()}catch(e){}}}
 init();
 </script></body></html>
